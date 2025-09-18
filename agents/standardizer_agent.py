@@ -3,8 +3,12 @@ import json
 import asyncio
 from datetime import datetime
 from typing import Any, Dict, List, Optional
+import traceback
 
-import tiktoken
+try:
+    import tiktoken  # Optional; tests do not require it
+except Exception:  # ModuleNotFoundError or others
+    tiktoken = None
 from utils.openAIServices import OpenAIService
 from utils.helper import async_retry
 
@@ -14,8 +18,15 @@ logger.setLevel(logging.INFO)
 
 def chunk_text_by_tokens(text: str, max_tokens: int = 3000, overlap: int = 200) -> List[str]:
     """
-    使用 tiktoken 按 token 数对文本进行切片，确保每个片段不会超出模型上下文窗口。
+    使用 tiktoken 按 token 数对文本进行切片。若 tiktoken 不可用，则回退为简单字符切片。
     """
+    if not tiktoken:
+        # Fallback: approximate with character length
+        chunks: List[str] = []
+        step = max(1, max_tokens - overlap)
+        for i in range(0, len(text), step):
+            chunks.append(text[i:i + max_tokens])
+        return chunks
     tokenizer = tiktoken.get_encoding("cl100k_base")
     tokens = tokenizer.encode(text)
     chunks = []
